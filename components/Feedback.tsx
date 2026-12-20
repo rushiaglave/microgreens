@@ -175,7 +175,7 @@ const Feedback: React.FC = () => {
 
           <div className="mt-4 text-center">
             <p className="text-[11px] text-slate-400 font-normal">
-              🔒 You will be securely redirected to WhatsApp on official number <strong>+91 90965 22819</strong> with the message pre-filled.
+              🔒 You will be securely redirected to WhatsApp on official number <strong>+91 95185 54338</strong> with the message pre-filled.
             </p>
           </div>
 

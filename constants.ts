@@ -2,8 +2,8 @@
 import { Product, Benefit, Review } from './types';
 
 export const BUSINESS_NAME = 'Prakriti Greens';
-export const WHATSAPP_NUMBER = '919096522819';
-export const DISPLAY_PHONE = '+91 90965 22819';
+export const WHATSAPP_NUMBER = '919518554338';
+export const DISPLAY_PHONE = '+91 9518554338';
 
 export const PRODUCTS: Product[] = [
   // ── 1. LIVING & FRESH-CUT MICROGREENS (CORE PILLAR 1) ───────────

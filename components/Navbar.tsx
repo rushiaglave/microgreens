@@ -209,7 +209,7 @@ const Navbar: React.FC<NavbarProps> = ({ showAnnouncement = false }) => {
                       onClick={handleLinkClick}
                     >
                       <i className="fa-brands fa-whatsapp text-lg" />
-                      <span>Order on WhatsApp (9096522819)</span>
+                      <span>Order on WhatsApp (9518554338)</span>
                     </a>
 
                   </div>
