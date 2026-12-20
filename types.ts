@@ -5,15 +5,22 @@ export interface Product {
   description: string;
   price: number;
   image: string;
-  type: 'live-tray' | 'fresh-cut' | 'fruit' | 'vegetable' | 'packed-container' | 'ready-to-cook-kit';
+  type: 'live-tray' | 'fresh-cut' | 'fruit' | 'vegetable' | 'dry-fruit' | 'packed-container' | 'ready-to-cook-kit';
   benefits: string[];
-  category: 'microgreens' | 'cut-vegetables' | 'ready-to-cook' | 'fruits' | 'vegetables';
+  category: 'microgreens' | 'cut-vegetables' | 'ready-to-cook' | 'fruits' | 'vegetables' | 'dryfruits';
   containerType?: string;
   weight?: string;
+  weightOptions?: string[];
   prepTime?: string;
   emoji?: string;
   badge?: string;
   inStock?: boolean;
+}
+
+export interface CartItem {
+  product: Product;
+  quantity: number;
+  selectedWeight?: string;
 }
 
 
@@ -39,4 +46,11 @@ export interface Review {
   text: string;
   rating: number;
   handle: string;
+}
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  phone: string;
+  pin: string;
 }
