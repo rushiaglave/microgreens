@@ -1,20 +1,28 @@
 import React from 'react';
-import { PRODUCTS } from '../constants';
-import { Product, CartItem } from '../types';
+import { WHATSAPP_NUMBER } from '../constants';
+import { Product, ProductVariant, CartItem } from '../types';
 import ProductCard from './ProductCard';
 import MicrogreensInfoStrip from './MicrogreensInfoStrip';
 import SubscriptionStrip from './SubscriptionStrip';
 
 interface ProductsProps {
+  products: Product[];
+  loading: boolean;
+  loadError: string | null;
+  onRetry: () => void;
   searchQuery: string;
   cart: CartItem[];
-  onAddToCart: (product: Product, selectedWeight?: string) => void;
-  onUpdateQuantity: (productId: string, delta: number) => void;
+  onAddToCart: (product: Product, variant: ProductVariant) => void;
+  onUpdateQuantity: (variantId: string, delta: number) => void;
   filterCategory?: string | null;
   onClearFilter?: () => void;
 }
 
 export const Products: React.FC<ProductsProps> = ({
+  products,
+  loading,
+  loadError,
+  onRetry,
   searchQuery,
   cart,
   onAddToCart,
@@ -22,16 +30,55 @@ export const Products: React.FC<ProductsProps> = ({
   filterCategory = null,
   onClearFilter,
 }) => {
-  // Helper to get cart quantity for a product
-  const getQuantity = (id: string) => {
-    const item = cart.find((i) => i.product.id === id);
+  // Quantity in the cart for one pack size
+  const getQuantity = (variantId: string) => {
+    const item = cart.find((i) => i.variant.id === variantId);
     return item ? item.quantity : 0;
   };
+
+  if (loading || loadError) {
+    return (
+      <section className="py-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-600" role="status">
+          {loading ? (
+            <p className="text-sm font-semibold font-[Outfit]">
+              <i className="fa-solid fa-seedling text-[#15803d] mr-2" />
+              Loading today's fresh produce...
+            </p>
+          ) : (
+            <>
+              <p className="text-sm font-semibold text-slate-800 font-[Outfit]">
+                We couldn't load the products right now.
+              </p>
+              <p className="text-xs text-slate-500 mt-1">{loadError}</p>
+              <div className="mt-4 flex flex-wrap justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="px-4 py-2 bg-[#15803d] hover:bg-[#166534] text-white text-xs font-bold rounded-lg font-[Outfit]"
+                >
+                  Try again
+                </button>
+                <a
+                  href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hi Prakriti Greens! I would like to place an order.')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 border border-slate-300 text-slate-800 text-xs font-bold rounded-lg font-[Outfit]"
+                >
+                  Order on WhatsApp
+                </a>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+    );
+  }
 
   // Filter products by search query if active
   const searchNormalized = searchQuery.trim().toLowerCase();
   const searchResults = searchNormalized
-    ? PRODUCTS.filter(
+    ? products.filter(
         (p) =>
           p.name.toLowerCase().includes(searchNormalized) ||
           p.description.toLowerCase().includes(searchNormalized) ||
@@ -41,10 +88,10 @@ export const Products: React.FC<ProductsProps> = ({
     : null;
 
   // Categorized product groups
-  const vegetableProducts = PRODUCTS.filter((p) => p.category === 'vegetables');
-  const microgreenProducts = PRODUCTS.filter((p) => p.category === 'microgreens');
-  const fruitProducts = PRODUCTS.filter((p) => p.category === 'fruits');
-  const dryfruitProducts = PRODUCTS.filter((p) => p.category === 'dryfruits');
+  const vegetableProducts = products.filter((p) => p.category === 'vegetables');
+  const microgreenProducts = products.filter((p) => p.category === 'microgreens');
+  const fruitProducts = products.filter((p) => p.category === 'fruits');
+  const dryfruitProducts = products.filter((p) => p.category === 'dryfruits');
 
   // If a category filter is active (from clicking "View all" or category tile)
   const singleCategoryProducts = filterCategory
@@ -56,7 +103,7 @@ export const Products: React.FC<ProductsProps> = ({
       ? fruitProducts
       : filterCategory === 'dryfruits'
       ? dryfruitProducts
-      : PRODUCTS
+      : products
     : null;
 
   return (
@@ -89,7 +136,7 @@ export const Products: React.FC<ProductsProps> = ({
                 <ProductCard
                   key={product.id}
                   product={product}
-                  quantityInCart={getQuantity(product.id)}
+                  getQuantity={getQuantity}
                   onAddToCart={onAddToCart}
                   onUpdateQuantity={onUpdateQuantity}
                 />
@@ -126,7 +173,7 @@ export const Products: React.FC<ProductsProps> = ({
               <ProductCard
                 key={product.id}
                 product={product}
-                quantityInCart={getQuantity(product.id)}
+                getQuantity={getQuantity}
                 onAddToCart={onAddToCart}
                 onUpdateQuantity={onUpdateQuantity}
               />
@@ -157,7 +204,7 @@ export const Products: React.FC<ProductsProps> = ({
                 <ProductCard
                   key={product.id}
                   product={product}
-                  quantityInCart={getQuantity(product.id)}
+                  getQuantity={getQuantity}
                   onAddToCart={onAddToCart}
                   onUpdateQuantity={onUpdateQuantity}
                 />
@@ -187,7 +234,7 @@ export const Products: React.FC<ProductsProps> = ({
                 <ProductCard
                   key={product.id}
                   product={product}
-                  quantityInCart={getQuantity(product.id)}
+                  getQuantity={getQuantity}
                   onAddToCart={onAddToCart}
                   onUpdateQuantity={onUpdateQuantity}
                 />
@@ -217,7 +264,7 @@ export const Products: React.FC<ProductsProps> = ({
                 <ProductCard
                   key={product.id}
                   product={product}
-                  quantityInCart={getQuantity(product.id)}
+                  getQuantity={getQuantity}
                   onAddToCart={onAddToCart}
                   onUpdateQuantity={onUpdateQuantity}
                 />
@@ -244,7 +291,7 @@ export const Products: React.FC<ProductsProps> = ({
                 <ProductCard
                   key={product.id}
                   product={product}
-                  quantityInCart={getQuantity(product.id)}
+                  getQuantity={getQuantity}
                   onAddToCart={onAddToCart}
                   onUpdateQuantity={onUpdateQuantity}
                 />

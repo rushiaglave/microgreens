@@ -1,7 +1,7 @@
 # Prakriti Greens: Improvement Plan
 
-Last updated: 20 December 2026
-Status: planning. None of the changes below have been made yet.
+Last updated: 24 December 2026
+Status: in progress. The ordering fixes and the Supabase admin page are built (branch `admin-supabase`); Supabase still needs to be set up.
 
 ## 1. Summary
 
@@ -111,12 +111,13 @@ Order is checked and saved, and gets an order number
 ## 6. Step-by-step plan
 
 ### Step 1: Make ordering correct
-- [ ] Give every pack size its own price
-- [ ] Allow different sizes of the same product in the cart
+- [x] Give every pack size its own price
+- [x] Allow different sizes of the same product in the cart
 - [ ] Keep the cart after a page refresh
-- [ ] Require a valid 10-digit phone number
-- [ ] Accept only pincodes we deliver to
-- [ ] Remove Admin Mode and the PINs, and the fake login
+- [x] Require a valid 10-digit phone number
+- [ ] Accept only pincodes we deliver to (format is checked; the delivery area list is still needed)
+- [x] Remove Admin Mode and the PINs
+- [ ] Remove the fake customer login
 - [ ] Remove claims and reviews we cannot prove
 
 **Done when:** a test order shows the correct size, price, total, phone and pincode, and the built website contains no PINs.
@@ -130,9 +131,9 @@ Order is checked and saved, and gets an order number
 **Done when:** all links open directly and no product image is larger than about 150 KB.
 
 ### Step 3: Save and manage orders
-- [ ] Create the database and its access rules
-- [ ] Save orders and give each an order number
-- [ ] Add a secure admin page for orders, prices and stock
+- [x] Create the database and its access rules (`supabase/schema.sql`)
+- [x] Save orders and give each an order number
+- [x] Add a secure admin page for orders, prices and stock (`/admin`, see `docs/ADMIN_SETUP.md`)
 - [ ] Send the owner an alert for each new order
 
 **Done when:** an order appears on the admin page even if the customer never opens WhatsApp.

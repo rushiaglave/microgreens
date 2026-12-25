@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { WHATSAPP_NUMBER } from '../constants';
+import { useCustomer } from '../lib/customer';
 
 interface NavbarProps {
   searchQuery: string;
@@ -24,11 +25,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [isPincodeModalOpen, setIsPincodeModalOpen] = useState(false);
   const [tempPincode, setTempPincode] = useState(pincode || '');
   const [pincodeMessage, setPincodeMessage] = useState<string | null>(null);
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-  const [loginPhone, setLoginPhone] = useState('');
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userNumber, setUserNumber] = useState('');
   const { pathname } = useLocation();
+  const { orders } = useCustomer();
+  const hasAccount = orders.length > 0;
 
   // Pre-configured delivery validation (Pune, PCMC, Mumbai & Maharashtra)
   const handlePincodeSubmit = (e: React.FormEvent) => {
@@ -53,15 +52,6 @@ export const Navbar: React.FC<NavbarProps> = ({
       setIsPincodeModalOpen(false);
       setPincodeMessage(null);
     }, 1500);
-  };
-
-  const handleLoginSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (loginPhone.length >= 10) {
-      setIsLoggedIn(true);
-      setUserNumber(loginPhone);
-      setIsLoginModalOpen(false);
-    }
   };
 
   return (
@@ -126,20 +116,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* Log in & Cart button */}
             <div className="flex items-center gap-4 shrink-0">
-              {isLoggedIn ? (
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 font-[Outfit]">
-                  <i className="fa-solid fa-user-check text-[#15803d]" />
-                  <span>+91 {userNumber.slice(-4)}</span>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setIsLoginModalOpen(true)}
-                  className="text-xs font-bold text-slate-700 hover:text-[#15803d] font-[Outfit] tracking-wide px-2 py-1"
-                >
-                  Log in
-                </button>
-              )}
+              <Link
+                to="/account"
+                className="flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-[#15803d] font-[Outfit] tracking-wide px-2 py-1"
+              >
+                <i className="fa-solid fa-user" />
+                <span>{hasAccount ? 'My orders' : 'Account'}</span>
+              </Link>
 
               {/* Cart Button with Count */}
               <button
@@ -265,54 +248,6 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       )} */}
 
-      {/* ── Login Modal ──────────────────────────────────────── */}
-      {isLoginModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-6 border border-slate-200 shadow-xl relative animate-in fade-in zoom-in-95 duration-200">
-            <button
-              onClick={() => setIsLoginModalOpen(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 w-8 h-8 flex items-center justify-center rounded-full"
-            >
-              <i className="fa-solid fa-xmark" />
-            </button>
-
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-[#15803d] flex items-center justify-center text-xl mb-4">
-              <i className="fa-solid fa-user" />
-            </div>
-
-            <h3 className="font-serif text-xl font-bold text-slate-900 mb-1">
-              Customer Log in
-            </h3>
-            <p className="text-xs text-slate-500 mb-4">
-              Enter your mobile number to view past orders and quick WhatsApp checkout.
-            </p>
-
-            <form onSubmit={handleLoginSubmit} className="space-y-3">
-              <div className="flex rounded-xl border border-slate-200 overflow-hidden focus-within:border-[#15803d]">
-                <span className="px-3 py-2.5 bg-slate-50 text-slate-500 text-xs font-bold border-r border-slate-200 flex items-center">
-                  +91
-                </span>
-                <input
-                  type="tel"
-                  maxLength={10}
-                  value={loginPhone}
-                  onChange={(e) => setLoginPhone(e.target.value.replace(/\D/g, ''))}
-                  placeholder="90965 22819"
-                  className="flex-1 px-3 py-2.5 text-sm text-slate-900 focus:outline-none"
-                  autoFocus
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-2.5 bg-[#15803d] hover:bg-[#166534] text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-xs"
-              >
-                Continue
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
     </>
   );
 };

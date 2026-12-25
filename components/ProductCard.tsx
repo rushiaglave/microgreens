@@ -1,27 +1,23 @@
 import React, { useState } from 'react';
-import { Product } from '../types';
+import { Product, ProductVariant } from '../types';
 
 interface ProductCardProps {
   product: Product;
-  quantityInCart: number;
-  onAddToCart: (product: Product, selectedWeight?: string) => void;
-  onUpdateQuantity: (productId: string, delta: number) => void;
+  getQuantity: (variantId: string) => number;
+  onAddToCart: (product: Product, variant: ProductVariant) => void;
+  onUpdateQuantity: (variantId: string, delta: number) => void;
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({
   product,
-  quantityInCart,
+  getQuantity,
   onAddToCart,
   onUpdateQuantity,
 }) => {
-  const options = product.weightOptions && product.weightOptions.length > 0
-    ? product.weightOptions
-    : product.weight
-    ? [product.weight]
-    : ['Standard Pack'];
-
-  const [selectedWeight, setSelectedWeight] = useState<string>(options[0]);
-  const isAvailable = product.inStock !== false;
+  const [selectedId, setSelectedId] = useState<string | undefined>(product.variants[0]?.id);
+  const selected = product.variants.find((v) => v.id === selectedId) ?? product.variants[0];
+  const isAvailable = product.inStock && !!selected;
+  const quantityInCart = selected ? getQuantity(selected.id) : 0;
 
   return (
     <div
@@ -51,34 +47,39 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           {product.name}
         </h3>
 
-        {/* Weight options as pills (first selected by default) */}
-        <div className="flex flex-wrap gap-1.5 mb-3">
-          {options.map((opt) => {
-            const isSelected = selectedWeight === opt;
-            return (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => setSelectedWeight(opt)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all ${
-                  isSelected
-                    ? 'bg-slate-900 text-white shadow-2xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {opt}
-              </button>
-            );
-          })}
-        </div>
+        {/* Pack sizes as pills; each has its own price */}
+        {isAvailable && (
+          <div className="flex flex-wrap gap-1.5 mb-3">
+            {product.variants.map((variant) => {
+              const isSelected = selected?.id === variant.id;
+              return (
+                <button
+                  key={variant.id}
+                  type="button"
+                  onClick={() => setSelectedId(variant.id)}
+                  aria-pressed={isSelected}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all ${
+                    isSelected
+                      ? 'bg-slate-900 text-white shadow-2xs'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {variant.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Price & Action Row */}
       <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
         <div className="flex flex-col">
-          <span className="text-base sm:text-lg font-bold text-slate-900 font-serif">
-            ₹{product.price}
-          </span>
+          {selected && (
+            <span className="text-base sm:text-lg font-bold text-slate-900 font-serif">
+              ₹{selected.price}
+            </span>
+          )}
         </div>
 
         <div>
@@ -90,9 +91,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <div className="inline-flex items-center bg-[#15803d] text-white rounded-lg px-1.5 py-1 shadow-xs">
               <button
                 type="button"
-                onClick={() => onUpdateQuantity(product.id, -1)}
+                onClick={() => onUpdateQuantity(selected.id, -1)}
                 className="w-7 h-7 flex items-center justify-center font-bold text-base hover:bg-emerald-800 rounded transition-colors"
-                aria-label="Decrease quantity"
+                aria-label={`Remove one ${selected.label}`}
               >
                 -
               </button>
@@ -101,9 +102,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               </span>
               <button
                 type="button"
-                onClick={() => onUpdateQuantity(product.id, 1)}
+                onClick={() => onUpdateQuantity(selected.id, 1)}
                 className="w-7 h-7 flex items-center justify-center font-bold text-base hover:bg-emerald-800 rounded transition-colors"
-                aria-label="Increase quantity"
+                aria-label={`Add one more ${selected.label}`}
               >
                 +
               </button>
@@ -111,7 +112,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           ) : (
             <button
               type="button"
-              onClick={() => onAddToCart(product, selectedWeight)}
+              onClick={() => onAddToCart(product, selected)}
               className="px-4 py-2 bg-[#15803d] hover:bg-[#166534] text-white text-xs font-bold rounded-lg transition-all duration-200 shadow-xs hover:shadow-md font-[Outfit] min-h-[36px] flex items-center justify-center"
             >
               Add

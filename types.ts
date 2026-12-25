@@ -1,28 +1,30 @@
 
+export type Category = 'vegetables' | 'fruits' | 'dryfruits' | 'microgreens';
+
+// One pack size of a product, with its own price.
+export interface ProductVariant {
+  id: string;
+  label: string;
+  price: number;
+}
+
 export interface Product {
   id: string;
   name: string;
   description: string;
-  price: number;
   image: string;
-  type: 'live-tray' | 'fresh-cut' | 'fruit' | 'vegetable' | 'dry-fruit' | 'packed-container' | 'ready-to-cook-kit';
-  benefits: string[];
-  category: 'microgreens' | 'cut-vegetables' | 'ready-to-cook' | 'fruits' | 'vegetables' | 'dryfruits';
-  containerType?: string;
-  weight?: string;
-  weightOptions?: string[];
-  prepTime?: string;
-  emoji?: string;
+  category: Category;
   badge?: string;
-  inStock?: boolean;
+  benefits: string[];
+  inStock: boolean;
+  variants: ProductVariant[]; // only sizes that are on sale
 }
 
 export interface CartItem {
   product: Product;
+  variant: ProductVariant;
   quantity: number;
-  selectedWeight?: string;
 }
-
 
 export interface Benefit {
   title: string;
@@ -46,11 +48,4 @@ export interface Review {
   text: string;
   rating: number;
   handle: string;
-}
-
-export interface AdminUser {
-  id: string;
-  name: string;
-  phone: string;
-  pin: string;
 }

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { WHATSAPP_NUMBER } from '../constants';
 
 interface MobileBottomBarProps {
@@ -56,6 +57,15 @@ export const MobileBottomBar: React.FC<MobileBottomBarProps> = ({
         </div>
         <span className="text-[10px] font-medium font-[Outfit] mt-0.5">Cart</span>
       </button>
+
+      {/* Account: saved details and past orders */}
+      <Link
+        to="/account"
+        className="flex flex-col items-center justify-center p-1 text-slate-600 hover:text-[#15803d] transition-colors min-w-[50px]"
+      >
+        <i className="fa-solid fa-user text-base" />
+        <span className="text-[10px] font-medium font-[Outfit] mt-0.5">Account</span>
+      </Link>
 
       {/* Account / WhatsApp Help */}
       <a
