@@ -9,6 +9,8 @@ export interface ShopSettings {
   phone: string;
   gstin: string | null;
   receipt_footer: string;
+  review_url: string | null; // QR codes at the bottom of the bill (04_receipt_links.sql)
+  instagram_url: string | null;
 }
 
 export const DEFAULT_SETTINGS: ShopSettings = {
@@ -17,6 +19,8 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   phone: '+91 9518554338',
   gstin: null,
   receipt_footer: 'Thank you! Visit again.',
+  review_url: 'https://g.page/r/CeZtH1-u4SjUEBM/review',
+  instagram_url: 'https://www.instagram.com/prakriti__greens/',
 };
 
 export async function fetchShopProducts(): Promise<ShopProduct[]> {
@@ -34,11 +38,12 @@ export async function fetchShopProducts(): Promise<ShopProduct[]> {
 export async function fetchShopSettings(): Promise<ShopSettings> {
   const { data, error } = await supabase!
     .from('shop_settings')
-    .select('shop_name, address, phone, gstin, receipt_footer')
+    .select('*')
     .eq('id', 1)
     .single();
   if (error) throw new Error(error.message);
-  return data as ShopSettings;
+  // Before 04_receipt_links.sql is run the link columns are missing: use the defaults for them.
+  return { ...DEFAULT_SETTINGS, ...(data as Partial<ShopSettings>) };
 }
 
 const BILL_ERRORS: Record<string, string> = {

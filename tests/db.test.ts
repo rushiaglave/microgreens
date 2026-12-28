@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 const ADMIN = '11111111-1111-1111-1111-111111111111';
 const CUSTOMER = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-const MIGRATIONS = ['schema.sql', 'seed.sql', '02_customer_accounts.sql', '03_shop_billing.sql'];
+const MIGRATIONS = ['schema.sql', 'seed.sql', '02_customer_accounts.sql', '03_shop_billing.sql', '04_receipt_links.sql'];
 
 let db: PGlite;
 let migrationReport: Record<string, unknown>[] = [];
@@ -271,5 +271,27 @@ describe('online orders use the rate', () => {
     await db.query(`update public.products set sold_online = false where id = 'veg-kobi'`);
     await as('anon');
     expect((await db.query(`select id from public.products where id = 'veg-kobi'`)).rows.length).toBe(0);
+  });
+});
+
+describe('bill QR links', () => {
+  it('starts with the Instagram and Google review links', async () => {
+    await as('authenticated', ADMIN);
+    const row = await one<{ review_url: string | null; instagram_url: string }>('select review_url, instagram_url from public.shop_settings');
+    expect(row).toEqual({ review_url: 'https://g.page/r/CeZtH1-u4SjUEBM/review', instagram_url: 'https://www.instagram.com/prakriti__greens/' });
+  });
+
+  it('lets admins set a review link but refuses non-https links', async () => {
+    await db.query(`update public.shop_settings set review_url = 'https://g.page/r/example/review'`);
+    expect((await one<{ review_url: string }>('select review_url from public.shop_settings')).review_url).toBe('https://g.page/r/example/review');
+    expect(await failure(`update public.shop_settings set review_url = 'javascript:alert(1)'`)).not.toBeNull();
+    expect(await failure(`update public.shop_settings set instagram_url = 'http://insecure.example'`)).not.toBeNull();
+  });
+
+  it('does not let customers change the links', async () => {
+    await as('authenticated', CUSTOMER);
+    await db.query(`update public.shop_settings set review_url = 'https://evil.example/x'`);
+    await as('authenticated', ADMIN);
+    expect((await one<{ review_url: string }>('select review_url from public.shop_settings')).review_url).toBe('https://g.page/r/example/review');
   });
 });

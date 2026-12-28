@@ -8,15 +8,25 @@ interface ShopSettings {
   phone: string;
   gstin: string | null;
   receipt_footer: string;
+  review_url?: string | null; // added by 04_receipt_links.sql
+  instagram_url?: string | null;
 }
 
-const FIELDS: { key: keyof ShopSettings; label: string; hint?: string; multiline?: boolean }[] = [
+const LINK_FIELDS = ['review_url', 'instagram_url'] as const;
+
+const FIELDS: { key: keyof ShopSettings; label: string; hint?: string; multiline?: boolean; link?: boolean }[] = [
   { key: 'shop_name', label: 'Shop name' },
   { key: 'address', label: 'Address', multiline: true },
   { key: 'phone', label: 'Phone' },
   { key: 'gstin', label: 'GSTIN', hint: 'Leave empty if not registered. It is printed on bills only when filled in.' },
   { key: 'receipt_footer', label: 'Line at the bottom of the bill' },
+  { key: 'review_url', label: 'Google review link (QR code on the bill)', link: true,
+    hint: 'From Google Business Profile → "Ask for reviews". Leave empty to print no review QR code.' },
+  { key: 'instagram_url', label: 'Instagram link (QR code on the bill)', link: true,
+    hint: 'Leave empty to print no Instagram QR code.' },
 ];
+
+const isLink = (v: string) => /^https:\/\/\S{4,300}$/.test(v);
 
 const AdminSettings: React.FC = () => {
   const [form, setForm] = useState<ShopSettings | null>(null);
@@ -27,7 +37,7 @@ const AdminSettings: React.FC = () => {
   useEffect(() => {
     supabase!
       .from('shop_settings')
-      .select('shop_name, address, phone, gstin, receipt_footer')
+      .select('*')
       .eq('id', 1)
       .single()
       .then(({ data, error }) => {
@@ -48,6 +58,19 @@ const AdminSettings: React.FC = () => {
       setMessage({ ok: false, text: 'A GSTIN has 15 letters and digits, starting with 2 digits.' });
       return;
     }
+    // The link fields exist only after 04_receipt_links.sql has been run.
+    const hasLinks = LINK_FIELDS.every((k) => k in form);
+    const links: Partial<ShopSettings> = {};
+    if (hasLinks) {
+      for (const k of LINK_FIELDS) {
+        const v = (form[k] ?? '').trim();
+        if (v && !isLink(v)) {
+          setMessage({ ok: false, text: 'Links must start with https:// and have no spaces.' });
+          return;
+        }
+        links[k] = v || null;
+      }
+    }
     setSaving(true);
     setMessage(null);
     const { error } = await supabase!
@@ -58,6 +81,7 @@ const AdminSettings: React.FC = () => {
         phone: form.phone.trim(),
         gstin,
         receipt_footer: form.receipt_footer.trim(),
+        ...links,
         updated_at: new Date().toISOString(),
       })
       .eq('id', 1);
@@ -75,9 +99,10 @@ const AdminSettings: React.FC = () => {
         <h1 className="text-xl font-bold text-slate-900">Shop details</h1>
         <p className="text-sm text-slate-600">Printed at the top of every shop bill.</p>
       </div>
-      {FIELDS.map((f) => {
+      {FIELDS.filter((f) => !f.link || f.key in form).map((f) => {
         const props = {
           id: `setting-${f.key}`,
+          ...(f.link ? { type: 'url', inputMode: 'url' as const, placeholder: 'https://…' } : {}),
           value: form[f.key] ?? '',
           onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
             setForm({ ...form, [f.key]: e.target.value });
@@ -93,6 +118,11 @@ const AdminSettings: React.FC = () => {
           </div>
         );
       })}
+      {!LINK_FIELDS.every((k) => k in form) && (
+        <p className="text-xs text-amber-800">
+          To print Google review and Instagram QR codes on bills, run supabase/04_receipt_links.sql in Supabase.
+        </p>
+      )}
       <div className="flex items-center gap-3">
         <button type="submit" disabled={saving}
           className="px-5 py-2 rounded-lg bg-[#15803d] hover:bg-[#166534] disabled:opacity-60 text-white text-sm font-bold">
