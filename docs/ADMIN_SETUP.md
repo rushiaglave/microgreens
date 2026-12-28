@@ -32,6 +32,7 @@ While the coming soon redirect in `vercel.json` is on, customers see the coming 
 3. Make another new query with [supabase/seed.sql](../supabase/seed.sql) and **Run** it. This adds your 35 products.
 4. Make a third new query with [supabase/02_customer_accounts.sql](../supabase/02_customer_accounts.sql) and **Run** it. This saves customers' details and order history.
 5. Make a fourth new query with [supabase/03_shop_billing.sql](../supabase/03_shop_billing.sql) and **Run** it. This adds shop billing and changes prices to one rate per product.
+6. Make a fifth new query with [supabase/04_receipt_links.sql](../supabase/04_receipt_links.sql) and **Run** it. This adds the Google review and Instagram QR codes printed on shop bills.
 
 Run them in this order, each once. If you already ran some, run only the ones after them.
 
@@ -164,6 +165,8 @@ Needs **Chrome or Edge** on the shop computer, and a USB-to-RS232 cable that sho
 The scale weight is used only when it is **steady** and above zero. Negative, overload and old readings are refused, with a message saying what to do. If the scale shows the same weight as the last item and never went back to zero, it asks you to press Enter again. If the cable comes out, Billing says so and typed weights keep working; plug it back in and it reconnects.
 
 No scale yet? On the Scale page, **Use simulator** pretends to be one, including other scale types, so you can practise billing.
+
+**QR codes on the bill:** the bottom of every bill has "Review us on Google" and "Follow us on Instagram" QR codes. Set the links in **Settings → Shop details**. Instagram is filled in already. For Google, open your Google Business Profile, click **Ask for reviews**, and copy the link it shows. A link left empty is not printed.
 
 **Bill numbers** are S-1001, S-1002… in order, even with two computers billing at the same time. In **Settings**, give each billing computer its own code (K1, K2).
 

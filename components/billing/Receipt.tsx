@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { SavedBill } from '../../lib/billing/bill';
 import type { ShopSettings } from '../../lib/billing/api';
 import { formatGrams, formatPercent, formatRupees, unitShort } from '../../lib/billing/money';
+import { QrCode } from './QrCode';
 
 const dateTime = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',
@@ -31,6 +32,9 @@ const RECEIPT_CSS = `
 .rc-item { margin-bottom: 1.2mm; }
 .rc-name { font-weight: 700; }
 .rc-total { font-size: 16px; font-weight: 700; }
+.rc-qrs { display: flex; justify-content: center; gap: 4mm; margin-top: 2mm; }
+.rc-qr { text-align: center; font-size: 10px; font-weight: 700; width: 30mm; }
+.rc-qr p { margin-top: 0.5mm; }
 .rc-cancelled { border: 2px solid #000; padding: 1mm; font-weight: 700; text-align: center; margin: 2mm 0; }
 `;
 
@@ -106,8 +110,29 @@ export const Receipt: React.FC<{ bill: SavedBill; settings: ShopSettings }> = ({
         <p className="rc-center rc-small">{settings.receipt_footer}</p>
       </>
     )}
+    <ReceiptQrCodes settings={settings} />
   </div>
 );
+
+/** Scan-to-review and scan-to-follow codes at the bottom; only the links that are set are printed. */
+const ReceiptQrCodes: React.FC<{ settings: ShopSettings }> = ({ settings }) => {
+  const codes = [
+    settings.review_url && { url: settings.review_url, label: 'Review us on Google' },
+    settings.instagram_url && { url: settings.instagram_url, label: 'Follow us on Instagram' },
+  ].filter(Boolean) as { url: string; label: string }[];
+  if (codes.length === 0) return null;
+  const size = codes.length === 1 ? 28 : 24;
+  return (
+    <div className="rc-qrs">
+      {codes.map((c) => (
+        <div key={c.label} className="rc-qr">
+          <QrCode value={c.url} sizeMm={size} label={c.label} />
+          <p>{c.label}</p>
+        </div>
+      ))}
+    </div>
+  );
+};
 
 /** Puts the receipt where only the printer sees it. Call window.print() to print it. */
 export const PrintArea: React.FC<{ bill: SavedBill | null; settings: ShopSettings }> = ({ bill, settings }) =>
