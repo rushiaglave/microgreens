@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { BENEFITS } from '../constants';
 
 export const MicrogreensInfoStrip: React.FC = () => {
   const [isLearnMoreOpen, setIsLearnMoreOpen] = useState(false);

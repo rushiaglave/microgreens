@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { formatOrderNumber } from '../../lib/shop';
 
@@ -37,7 +37,7 @@ const AdminOrders: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     let query = supabase!
@@ -50,11 +50,11 @@ const AdminOrders: React.FC = () => {
     if (loadError) setError(loadError.message);
     else setOrders(data as OrderRow[]);
     setLoading(false);
-  };
+  }, [showAll]);
 
   useEffect(() => {
     load();
-  }, [showAll]);
+  }, [load]);
 
   const updateOrder = async (id: number, change: Partial<Pick<OrderRow, 'status' | 'payment_status'>>) => {
     const { error: saveError } = await supabase!.from('orders').update(change).eq('id', id);

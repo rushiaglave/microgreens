@@ -156,7 +156,7 @@ const InstaFeed: React.FC = () => {
               ref={scrollRef}
               className="flex gap-4 overflow-x-auto hide-scrollbar snap-x-mandatory pb-4 px-1"
             >
-              {INSTAGRAM_REVIEWS.map((review, i) => (
+              {INSTAGRAM_REVIEWS.map((review, _i) => (
                 <ReviewCard
                   key={review.handle}
                   {...review}

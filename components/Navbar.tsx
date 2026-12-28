@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { WHATSAPP_NUMBER } from '../constants';
+import React from 'react';
+import { Link } from 'react-router-dom';
 import { useCustomer } from '../lib/customer';
 
 interface NavbarProps {
@@ -18,41 +17,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   setSearchQuery,
   cartCount,
   onOpenCart,
-  pincode,
-  setPincode,
-  showAnnouncement = false,
 }) => {
-  const [isPincodeModalOpen, setIsPincodeModalOpen] = useState(false);
-  const [tempPincode, setTempPincode] = useState(pincode || '');
-  const [pincodeMessage, setPincodeMessage] = useState<string | null>(null);
-  const { pathname } = useLocation();
   const { orders } = useCustomer();
   const hasAccount = orders.length > 0;
 
-  // Pre-configured delivery validation (Pune, PCMC, Mumbai & Maharashtra)
-  const handlePincodeSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const clean = tempPincode.trim();
-    if (!/^\d{6}$/.test(clean)) {
-      setPincodeMessage('Please enter a valid 6-digit Indian PIN code.');
-      return;
-    }
-    setPincode(clean);
-    const prefix = clean.substring(0, 3);
-    if (prefix === '411' || prefix === '412') {
-      setPincodeMessage('✅ Verified! Daily 24-hr farm-direct dispatch available in Pune / PCMC.');
-    } else if (prefix === '400' || prefix === '401') {
-      setPincodeMessage('✅ Verified! Express morning dispatch available in Mumbai / MMR.');
-    } else if (clean.startsWith('4')) {
-      setPincodeMessage('✅ Verified! Standard 24–48 hour chilled dispatch across Maharashtra.');
-    } else {
-      setPincodeMessage('ℹ️ Pan-India dispatch for Living Trays & Kits via express courier.');
-    }
-    setTimeout(() => {
-      setIsPincodeModalOpen(false);
-      setPincodeMessage(null);
-    }, 1500);
-  };
+  // The delivery pincode check is switched off for now (its modal below is commented out).
 
   return (
     <>

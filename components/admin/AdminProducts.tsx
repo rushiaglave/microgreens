@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import { formatMilli, formatRupees, formatRupeesShort, isWeighed, packPricePaise, parseMilli, Unit, unitShort } from '../../lib/billing/money';
 
 interface VariantRow {
   id: string;
   label: string;
-  price: number | null;
+  pack_milli: number | null;
   is_available: boolean;
   sort_order: number;
 }
@@ -15,6 +17,8 @@ interface ProductRow {
   image: string;
   category: string;
   is_available: boolean;
+  unit: Unit;
+  rate_paise: number | null;
   product_variants: VariantRow[];
 }
 
@@ -23,7 +27,7 @@ interface DraftSize {
   key: string;
   id?: string;
   label: string;
-  price: string;
+  amount: string; // grams for weighed products, otherwise how many units ("0.5" dozen)
   onSale: boolean;
 }
 
@@ -34,14 +38,28 @@ const CATEGORY_NAMES: Record<string, string> = {
   microgreens: 'Microgreens',
 };
 
-const toDraft = (variants: VariantRow[]): DraftSize[] =>
-  [...variants]
+const SIZE_COLUMNS = 'id, label, pack_milli, is_available, sort_order';
+
+const amountText = (unit: Unit, packMilli: number | null) =>
+  packMilli === null ? '' : isWeighed(unit) ? String(packMilli) : formatMilli(packMilli);
+
+// Thousandths of the unit. For a weighed product that is simply grams.
+const parseAmount = (unit: Unit, text: string): number | null => {
+  if (isWeighed(unit)) {
+    const m = text.trim().match(/^\d{1,7}$/);
+    return m ? Number(m[0]) : null;
+  }
+  return parseMilli(text);
+};
+
+const toDraft = (product: ProductRow): DraftSize[] =>
+  [...product.product_variants]
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((v) => ({
       key: v.id,
       id: v.id,
       label: v.label,
-      price: v.price === null ? '' : String(Number(v.price)),
+      amount: amountText(product.unit, v.pack_milli),
       onSale: v.is_available,
     }));
 
@@ -52,21 +70,21 @@ const AdminProducts: React.FC = () => {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     const { data, error } = await supabase!
       .from('products')
-      .select('id, name, image, category, is_available, product_variants (id, label, price, is_available, sort_order)')
+      .select(`id, name, image, category, is_available, unit, rate_paise, product_variants (${SIZE_COLUMNS})`)
       .order('sort_order');
     if (error) setLoadError(error.message);
     else setProducts(data as ProductRow[]);
     setLoading(false);
-  };
+  }, []);
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -118,6 +136,10 @@ const AdminProducts: React.FC = () => {
         </div>
         <p className="text-xs text-slate-500 pb-2">{visible.length} of {products.length} products</p>
       </div>
+      <p className="text-sm text-slate-600 mb-4">
+        Online sizes here. Prices come from each product's rate, rounded to whole rupees.
+        Change rates on <Link to="/admin/rates" className="font-semibold text-[#15803d] underline">Today's rates</Link>.
+      </p>
 
       <div className="space-y-3">
         {visible.map((product) => (
@@ -129,12 +151,18 @@ const AdminProducts: React.FC = () => {
 };
 
 const ProductEditor: React.FC<{ product: ProductRow; onSaved: (p: ProductRow) => void }> = ({ product, onSaved }) => {
-  const [sizes, setSizes] = useState<DraftSize[]>(() => toDraft(product.product_variants));
+  const [sizes, setSizes] = useState<DraftSize[]>(() => toDraft(product));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [stockSaving, setStockSaving] = useState(false);
 
-  const original = useMemo(() => toDraft(product.product_variants), [product]);
+  const original = useMemo(() => toDraft(product), [product]);
+  const weighed = isWeighed(product.unit);
+  const pricePreview = (amount: string) => {
+    const milli = parseAmount(product.unit, amount);
+    if (milli === null || milli <= 0 || product.rate_paise === null) return '—';
+    return formatRupeesShort(packPricePaise(milli, product.rate_paise));
+  };
   const isDirty = JSON.stringify(sizes) !== JSON.stringify(original);
   const onSaleCount = product.product_variants.filter((v) => v.is_available).length;
 
@@ -144,7 +172,7 @@ const ProductEditor: React.FC<{ product: ProductRow; onSaved: (p: ProductRow) =>
   };
 
   const addSize = () => {
-    setSizes((prev) => [...prev, { key: crypto.randomUUID(), label: '', price: '', onSale: true }]);
+    setSizes((prev) => [...prev, { key: crypto.randomUUID(), label: '', amount: '', onSale: true }]);
     setMessage(null);
   };
 
@@ -161,11 +189,15 @@ const ProductEditor: React.FC<{ product: ProductRow; onSaved: (p: ProductRow) =>
       if (label.length > 40) return `"${label}" is too long (40 characters at most).`;
       if (labels.has(label.toLowerCase())) return `"${label}" is listed twice.`;
       labels.add(label.toLowerCase());
-      if (s.price.trim()) {
-        const price = Number(s.price);
-        if (!Number.isFinite(price) || price <= 0 || price >= 100000) return `Price for ${label} must be a number above 0.`;
+      if (s.amount.trim()) {
+        const milli = parseAmount(product.unit, s.amount);
+        if (milli === null || milli <= 0 || milli > 1000000) {
+          return weighed
+            ? `Weight for ${label} must be whole grams, for example 500.`
+            : `Amount for ${label} must be a number above 0, for example 1 or 0.5.`;
+        }
       } else if (s.onSale) {
-        return `Set a price for ${label}, or untick "On sale".`;
+        return `Set the ${weighed ? 'weight' : 'amount'} for ${label}, or untick "On sale".`;
       }
     }
     return null;
@@ -183,7 +215,7 @@ const ProductEditor: React.FC<{ product: ProductRow; onSaved: (p: ProductRow) =>
     const rows = sizes.map((s, index) => ({
       product_id: product.id,
       label: s.label.trim(),
-      price: s.price.trim() ? Number(s.price) : null,
+      pack_milli: s.amount.trim() ? parseAmount(product.unit, s.amount) : null,
       is_available: s.onSale,
       sort_order: (index + 1) * 10,
       id: s.id,
@@ -211,12 +243,12 @@ const ProductEditor: React.FC<{ product: ProductRow; onSaved: (p: ProductRow) =>
     // Reload this product's sizes so the screen shows exactly what is saved.
     const { data, error } = await supabase!
       .from('product_variants')
-      .select('id, label, price, is_available, sort_order')
+      .select(SIZE_COLUMNS)
       .eq('product_id', product.id);
     if (!error && data) {
       const updated = { ...product, product_variants: data as VariantRow[] };
       onSaved(updated);
-      setSizes(toDraft(updated.product_variants));
+      setSizes(toDraft(updated));
     }
 
     setMessage(failure ? { ok: false, text: `Not saved: ${failure}` } : { ok: true, text: 'Saved. The shop shows the new prices now.' });
@@ -243,6 +275,11 @@ const ProductEditor: React.FC<{ product: ProductRow; onSaved: (p: ProductRow) =>
           <p className="text-xs text-slate-500">
             {CATEGORY_NAMES[product.category] ?? product.category} · {onSaleCount} of {product.product_variants.length} sizes on sale
           </p>
+          <p className="text-xs font-semibold text-slate-700">
+            {product.rate_paise === null
+              ? <span className="text-red-700">No rate set: hidden from the shop</span>
+              : <>Rate {formatRupees(product.rate_paise)} / {unitShort(product.unit)}</>}
+          </p>
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer select-none">
           <input
@@ -263,7 +300,8 @@ const ProductEditor: React.FC<{ product: ProductRow; onSaved: (p: ProductRow) =>
           <thead>
             <tr className="text-left text-xs text-slate-500">
               <th className="font-semibold pb-1 pr-2">Size</th>
-              <th className="font-semibold pb-1 pr-2">Price (₹)</th>
+              <th className="font-semibold pb-1 pr-2">{weighed ? 'Weight (g)' : `How many (${unitShort(product.unit)})`}</th>
+              <th className="font-semibold pb-1 pr-2">Price</th>
               <th className="font-semibold pb-1 pr-2">On sale</th>
               <th className="pb-1"><span className="sr-only">Remove</span></th>
             </tr>
@@ -282,14 +320,15 @@ const ProductEditor: React.FC<{ product: ProductRow; onSaved: (p: ProductRow) =>
                 </td>
                 <td className="py-1 pr-2">
                   <input
-                    aria-label={`Price for ${s.label || 'new size'}`}
-                    inputMode="decimal"
-                    value={s.price}
-                    onChange={(e) => updateSize(s.key, { price: e.target.value.replace(/[^\d.]/g, '') })}
-                    placeholder="—"
+                    aria-label={`${weighed ? 'Weight in grams' : 'Amount'} for ${s.label || 'new size'}`}
+                    inputMode={weighed ? 'numeric' : 'decimal'}
+                    value={s.amount}
+                    onChange={(e) => updateSize(s.key, { amount: e.target.value.replace(weighed ? /[^\d]/g : /[^\d.]/g, '') })}
+                    placeholder={weighed ? '500' : '1'}
                     className="w-24 px-2 py-1.5 rounded-md border border-slate-300"
                   />
                 </td>
+                <td className="py-1 pr-2 tabular-nums font-semibold">{pricePreview(s.amount)}</td>
                 <td className="py-1 pr-2">
                   <input
                     type="checkbox"

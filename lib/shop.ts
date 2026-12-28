@@ -1,5 +1,6 @@
 import { supabase, SUPABASE_MISSING_MESSAGE } from './supabase';
 import { CartItem, Category, Product } from '../types';
+import { packPricePaise } from './billing/money';
 
 interface ProductRow {
   id: string;
@@ -10,23 +11,28 @@ interface ProductRow {
   badge: string | null;
   benefits: string[];
   is_available: boolean;
-  product_variants: { id: string; label: string; price: number | null; is_available: boolean; sort_order: number }[];
+  sold_online: boolean;
+  rate_paise: number | null;
+  product_variants: { id: string; label: string; pack_milli: number | null; is_available: boolean; sort_order: number }[];
 }
 
 export async function fetchProducts(): Promise<Product[]> {
   if (!supabase) throw new Error(SUPABASE_MISSING_MESSAGE);
   const { data, error } = await supabase
     .from('products')
-    .select('id, name, description, image, category, badge, benefits, is_available, product_variants (id, label, price, is_available, sort_order)')
+    .select('id, name, description, image, category, badge, benefits, is_available, sold_online, rate_paise, product_variants (id, label, pack_milli, is_available, sort_order)')
+    .eq('sold_online', true)
     .order('sort_order');
   if (error) throw error;
 
   return (data as ProductRow[]).map((row) => {
+    // Pack prices come from the product's rate (500 g at ₹70/kg = ₹35), in whole rupees.
     // An admin who is logged in can read hidden sizes too, so filter them here as well.
+    const rate = row.rate_paise;
     const variants = row.product_variants
-      .filter((v) => v.is_available && v.price !== null)
+      .filter((v) => v.is_available && v.pack_milli !== null && rate !== null)
       .sort((a, b) => a.sort_order - b.sort_order)
-      .map((v) => ({ id: v.id, label: v.label, price: Number(v.price) }));
+      .map((v) => ({ id: v.id, label: v.label, price: packPricePaise(v.pack_milli!, rate!) / 100 }));
     return {
       id: row.id,
       name: row.name,

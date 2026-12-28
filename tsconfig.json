@@ -11,7 +11,8 @@
     ],
     "skipLibCheck": true,
     "types": [
-      "node"
+      "node",
+      "w3c-web-serial"
     ],
     "moduleResolution": "bundler",
     "isolatedModules": true,

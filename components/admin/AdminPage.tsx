@@ -1,17 +1,32 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, SUPABASE_MISSING_MESSAGE } from '../../lib/supabase';
 import AdminProducts from './AdminProducts';
 import AdminOrders from './AdminOrders';
+import AdminRates from './AdminRates';
+import AdminSettings from './AdminSettings';
+import BillingPage from './billing/BillingPage';
+import ScalePage from './ScalePage';
 
-type Tab = 'products' | 'orders';
+// Each section has its own address, e.g. /admin/rates, so it can be bookmarked.
+const SECTIONS: { path: string; label: string }[] = [
+  { path: 'billing', label: 'Billing' },
+  { path: 'rates', label: "Today's rates" },
+  { path: 'orders', label: 'Online orders' },
+  { path: 'products', label: 'Online sizes' },
+  { path: 'scale', label: 'Scale' },
+  { path: 'settings', label: 'Settings' },
+];
 
 const AdminPage: React.FC = () => {
   const [session, setSession] = useState<Session | null>(null);
   const [checking, setChecking] = useState(true);
   const [adminName, setAdminName] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>('products');
+  const userId = session && !session.user.is_anonymous ? session.user.id : null;
+  // The billing counter uses the whole screen width.
+  const wide = useLocation().pathname.startsWith('/admin/billing');
+  const width = wide ? 'max-w-none' : 'max-w-6xl';
 
   useEffect(() => {
     document.title = 'Admin | Prakriti Greens';
@@ -27,7 +42,7 @@ const AdminPage: React.FC = () => {
   // A login is only useful if that person is listed in the admins table.
   useEffect(() => {
     if (!supabase) return;
-    if (!session || session.user.is_anonymous) {
+    if (!userId) {
       setAdminName(null);
       setChecking(false);
       return;
@@ -36,13 +51,13 @@ const AdminPage: React.FC = () => {
     supabase
       .from('admins')
       .select('name')
-      .eq('user_id', session.user.id)
+      .eq('user_id', userId)
       .maybeSingle()
       .then(({ data }) => {
         setAdminName(data?.name ?? null);
         setChecking(false);
       });
-  }, [session?.user.id]);
+  }, [userId]);
 
   if (!supabase) {
     return <Shell><p className="text-sm text-red-700">{SUPABASE_MISSING_MESSAGE}</p></Shell>;
@@ -74,7 +89,7 @@ const AdminPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
       <header className="sticky top-0 z-20 bg-[#0b2b1e] text-white">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className={`${width} mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3`}>
           <div className="flex items-center gap-2.5">
             <img src="/logo.png" alt="" className="w-9 h-9 rounded-full bg-white p-0.5" />
             <div>
@@ -95,25 +110,33 @@ const AdminPage: React.FC = () => {
             </button>
           </div>
         </div>
-        <nav className="max-w-5xl mx-auto px-4 flex gap-1" aria-label="Admin sections">
-          {(['products', 'orders'] as Tab[]).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTab(t)}
-              aria-current={tab === t ? 'page' : undefined}
-              className={`px-4 py-2.5 text-sm font-semibold rounded-t-lg capitalize ${
-                tab === t ? 'bg-slate-100 text-slate-900' : 'text-emerald-100 hover:text-white'
-              }`}
+        <nav className={`${width} mx-auto px-4 flex gap-1 overflow-x-auto`} aria-label="Admin sections">
+          {SECTIONS.map((section) => (
+            <NavLink
+              key={section.path}
+              to={`/admin/${section.path}`}
+              className={({ isActive }) =>
+                `px-4 py-2.5 text-sm font-semibold rounded-t-lg whitespace-nowrap ${
+                  isActive ? 'bg-slate-100 text-slate-900' : 'text-emerald-100 hover:text-white'
+                }`
+              }
             >
-              {t}
-            </button>
+              {section.label}
+            </NavLink>
           ))}
         </nav>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 py-6">
-        {tab === 'products' ? <AdminProducts /> : <AdminOrders />}
+      <main className={`${width} mx-auto ${wide ? 'px-3 py-3' : 'px-4 py-6'}`}>
+        <Routes>
+          <Route path="billing" element={<BillingPage />} />
+          <Route path="rates" element={<AdminRates />} />
+          <Route path="orders" element={<AdminOrders />} />
+          <Route path="products" element={<AdminProducts />} />
+          <Route path="scale" element={<ScalePage />} />
+          <Route path="settings" element={<AdminSettings />} />
+          <Route path="*" element={<Navigate to="/admin/billing" replace />} />
+        </Routes>
       </main>
     </div>
   );
