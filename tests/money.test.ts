@@ -32,12 +32,13 @@ describe('weighed lines (your test cases)', () => {
 });
 
 describe('totals', () => {
-  it('Rs 219.80 rounds to Rs 220 with a round off of Rs 0.20', () => {
-    expect(roundToRupee(21980)).toBe(22000);
-    expect(billTotals([21980], { type: 'none' })).toEqual({ subtotalPaise: 21980, discountPaise: 0, roundOffPaise: 20, totalPaise: 22000 });
+  it('keeps the exact total: Rs 219.80 stays Rs 219.80', () => {
+    expect(billTotals([21980], { type: 'none' })).toEqual({ subtotalPaise: 21980, discountPaise: 0, roundOffPaise: 0, totalPaise: 21980 });
   });
-  it('rounds down below 50 paise', () => {
-    expect(billTotals([22030], { type: 'none' })).toMatchObject({ roundOffPaise: -30, totalPaise: 22000 });
+  it('with round off on, Rs 219.80 rounds to Rs 220 with a round off of Rs 0.20', () => {
+    expect(roundToRupee(21980)).toBe(22000);
+    expect(billTotals([21980], { type: 'none' }, true)).toEqual({ subtotalPaise: 21980, discountPaise: 0, roundOffPaise: 20, totalPaise: 22000 });
+    expect(billTotals([22030], { type: 'none' }, true)).toMatchObject({ roundOffPaise: -30, totalPaise: 22000 });
     expect(roundToRupee(22050)).toBe(22100);
   });
   it('discount in rupees and percent', () => {
@@ -45,7 +46,7 @@ describe('totals', () => {
     expect(discountPaise(10000, { type: 'amount', paise: 99999 })).toBe(10000);
     expect(discountPaise(21980, { type: 'percent', basisPoints: 500 })).toBe(1099); // 5 % of 219.80 = 10.99
     expect(billTotals([3000, 6600, 1280], { type: 'percent', basisPoints: 1000 })).toEqual({
-      subtotalPaise: 10880, discountPaise: 1088, roundOffPaise: 8, totalPaise: 9800,
+      subtotalPaise: 10880, discountPaise: 1088, roundOffPaise: 0, totalPaise: 9792,
     });
   });
   it('quantity lines', () => expect(quantityAmountPaise(3, rs(20))).toBe(rs(60)));

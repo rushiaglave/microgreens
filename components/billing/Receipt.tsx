@@ -56,6 +56,7 @@ export const Receipt: React.FC<{ bill: SavedBill; settings: ShopSettings }> = ({
       <p className="rc-shop">{settings.shop_name}</p>
       <p className="rc-small">{settings.address}</p>
       {settings.phone && <p className="rc-small">Phone: {settings.phone}</p>}
+      {settings.fssai_no && <p className="rc-small">FSSAI Reg. No.: {settings.fssai_no}</p>}
       {settings.gstin && <p className="rc-small">GSTIN: {settings.gstin}</p>}
       <p className="rc-title">BILL</p>
     </div>

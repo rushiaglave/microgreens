@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 const ADMIN = '11111111-1111-1111-1111-111111111111';
 const CUSTOMER = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-const MIGRATIONS = ['schema.sql', 'seed.sql', '02_customer_accounts.sql', '03_shop_billing.sql', '04_receipt_links.sql'];
+const MIGRATIONS = ['schema.sql', 'seed.sql', '02_customer_accounts.sql', '03_shop_billing.sql', '04_receipt_links.sql', '05_finance.sql', '06_fssai.sql', '07_exact_totals.sql'];
 
 let db: PGlite;
 let migrationReport: Record<string, unknown>[] = [];
@@ -113,7 +113,7 @@ describe('access rules', () => {
 });
 
 describe('create_bill', () => {
-  it('calculates weighed lines in whole paise and rounds the total', async () => {
+  it('calculates weighed lines in whole paise and keeps the exact total', async () => {
     await as('authenticated', ADMIN);
     const bill = await createBill({
       client_id: newClientId(),
@@ -124,26 +124,37 @@ describe('create_bill', () => {
         { product_id: 'veg-tomato', rate_paise: 4000, weight_grams: 320 }, // ₹12.80
         { product_id: 'veg-tomato', rate_paise: 18000, weight_grams: 1150 }, // ₹207.00
       ],
-      payments: [{ mode: 'cash', amount_paise: 31600 }],
+      payments: [{ mode: 'cash', amount_paise: 31580 }],
       cash_received_paise: 50000,
     });
     expect(bill.items.map((i) => i.amount_paise)).toEqual([3000, 6600, 1280, 20700]);
     expect(bill.subtotal_paise).toBe(31580);
-    expect(bill.round_off_paise).toBe(20);
-    expect(bill.total_paise).toBe(31600);
-    expect(bill.change_paise).toBe(18400);
+    expect(bill.round_off_paise).toBe(0);
+    expect(bill.total_paise).toBe(31580);
+    expect(bill.change_paise).toBe(18420);
     expect(bill.display_number).toBe('S-1001');
   });
 
-  it('rounds ₹219.80 to ₹220 with a round off of ₹0.20', async () => {
-    const bill = await createBill({
-      client_id: newClientId(),
+  it('rounds ₹219.80 to ₹220 only when round off is switched on in Settings', async () => {
+    const bill = {
       counter_code: 'K1',
       items: [{ product_id: 'veg-kobi', rate_paise: 21980, quantity: 1 }],
       payments: [{ mode: 'upi', amount_paise: 22000 }],
-    });
-    expect(bill.total_paise).toBe(22000);
-    expect(bill.round_off_paise).toBe(20);
+    };
+    expect(await failure('select public.create_bill($1::jsonb)', [JSON.stringify({ ...bill, client_id: newClientId() })]))
+      .toMatch(/PAYMENT_MISMATCH/); // exact total is ₹219.80
+    await db.query('update public.shop_settings set round_off = true');
+    const rounded = await createBill({ ...bill, client_id: newClientId() });
+    expect(rounded.total_paise).toBe(22000);
+    expect(rounded.round_off_paise).toBe(20);
+    await db.query('update public.shop_settings set round_off = false');
+  });
+
+  it('does not let customers switch round off', async () => {
+    await as('authenticated', CUSTOMER);
+    await db.query('update public.shop_settings set round_off = true');
+    await as('authenticated', ADMIN);
+    expect((await one<{ round_off: boolean }>('select round_off from public.shop_settings')).round_off).toBe(false);
   });
 
   it('applies amount and percent discounts', async () => {
@@ -293,5 +304,17 @@ describe('bill QR links', () => {
     await db.query(`update public.shop_settings set review_url = 'https://evil.example/x'`);
     await as('authenticated', ADMIN);
     expect((await one<{ review_url: string }>('select review_url from public.shop_settings')).review_url).toBe('https://g.page/r/example/review');
+  });
+});
+
+describe('FSSAI number', () => {
+  it('starts with the registration number and accepts only 14 digits', async () => {
+    await as('authenticated', ADMIN);
+    expect((await one<{ fssai_no: string }>('select fssai_no from public.shop_settings')).fssai_no).toBe('21526084013509');
+    expect(await failure(`update public.shop_settings set fssai_no = '12345'`)).not.toBeNull();
+    await as('authenticated', CUSTOMER);
+    await db.query(`update public.shop_settings set fssai_no = '11111111111111'`);
+    await as('authenticated', ADMIN);
+    expect((await one<{ fssai_no: string }>('select fssai_no from public.shop_settings')).fssai_no).toBe('21526084013509');
   });
 });

@@ -10,14 +10,18 @@ interface ShopSettings {
   receipt_footer: string;
   review_url?: string | null; // added by 04_receipt_links.sql
   instagram_url?: string | null;
+  fssai_no?: string | null; // added by 06_fssai.sql
 }
 
 const LINK_FIELDS = ['review_url', 'instagram_url'] as const;
 
-const FIELDS: { key: keyof ShopSettings; label: string; hint?: string; multiline?: boolean; link?: boolean }[] = [
+// newColumn: shown only after the SQL file that adds it has been run.
+const FIELDS: { key: keyof ShopSettings; label: string; hint?: string; multiline?: boolean; link?: boolean; newColumn?: boolean }[] = [
   { key: 'shop_name', label: 'Shop name' },
   { key: 'address', label: 'Address', multiline: true },
   { key: 'phone', label: 'Phone' },
+  { key: 'fssai_no', label: 'FSSAI registration or licence number', newColumn: true,
+    hint: '14 digits. Printed on every bill, as FSSAI requires.' },
   { key: 'gstin', label: 'GSTIN', hint: 'Leave empty if not registered. It is printed on bills only when filled in.' },
   { key: 'receipt_footer', label: 'Line at the bottom of the bill' },
   { key: 'review_url', label: 'Google review link (QR code on the bill)', link: true,
@@ -71,6 +75,17 @@ const AdminSettings: React.FC = () => {
         links[k] = v || null;
       }
     }
+    // The FSSAI field exists only after 06_fssai.sql has been run.
+    if ('fssai_no' in form) {
+      const fssai = (form.fssai_no ?? '').replace(/\s/g, '');
+      if (fssai && !/^[0-9]{14}$/.test(fssai)) {
+        setMessage({ ok: false, text: 'An FSSAI number has 14 digits.' });
+        return;
+      }
+      links.fssai_no = fssai || null;
+    }
+    // The round off switch exists only after 07_exact_totals.sql has been run.
+    const roundOff = 'round_off' in form ? { round_off: Boolean((form as { round_off?: boolean }).round_off) } : {};
     setSaving(true);
     setMessage(null);
     const { error } = await supabase!
@@ -82,6 +97,7 @@ const AdminSettings: React.FC = () => {
         gstin,
         receipt_footer: form.receipt_footer.trim(),
         ...links,
+        ...roundOff,
         updated_at: new Date().toISOString(),
       })
       .eq('id', 1);
@@ -99,7 +115,7 @@ const AdminSettings: React.FC = () => {
         <h1 className="text-xl font-bold text-slate-900">Shop details</h1>
         <p className="text-sm text-slate-600">Printed at the top of every shop bill.</p>
       </div>
-      {FIELDS.filter((f) => !f.link || f.key in form).map((f) => {
+      {FIELDS.filter((f) => !(f.link || f.newColumn) || f.key in form).map((f) => {
         const props = {
           id: `setting-${f.key}`,
           ...(f.link ? { type: 'url', inputMode: 'url' as const, placeholder: 'https://…' } : {}),
@@ -121,6 +137,29 @@ const AdminSettings: React.FC = () => {
       {!LINK_FIELDS.every((k) => k in form) && (
         <p className="text-xs text-amber-800">
           To print Google review and Instagram QR codes on bills, run supabase/04_receipt_links.sql in Supabase.
+        </p>
+      )}
+      {'round_off' in form ? (
+        <div>
+          <label className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+            <input id="setting-round_off" type="checkbox" className="w-4 h-4 accent-[#15803d]"
+              checked={Boolean((form as { round_off?: boolean }).round_off)}
+              onChange={(e) => { setForm({ ...form, round_off: e.target.checked } as ShopSettings); setMessage(null); }} />
+            Round bill totals to whole rupees
+          </label>
+          <p className="text-xs text-slate-500 mt-1">
+            Off: the bill shows the exact total, for example ₹219.80. On: it is rounded to ₹220 with a "Round off" line.
+            Reload the billing page after changing this.
+          </p>
+        </div>
+      ) : (
+        <p className="text-xs text-amber-800">
+          Bills are rounded to whole rupees. To show exact totals, run supabase/07_exact_totals.sql in Supabase.
+        </p>
+      )}
+      {!('fssai_no' in form) && (
+        <p className="text-xs text-amber-800">
+          Bills print the FSSAI number 21526084013509. To change it here, run supabase/06_fssai.sql in Supabase.
         </p>
       )}
       <div className="flex items-center gap-3">

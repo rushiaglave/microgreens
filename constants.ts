@@ -4,6 +4,9 @@ import { Benefit, Review } from './types';
 export const BUSINESS_NAME = 'Prakriti Greens';
 export const WHATSAPP_NUMBER = '919518554338';
 export const DISPLAY_PHONE = '+91 9518554338';
+// FSSAI basic registration (numbers starting with 2 are registrations, 1 are licences).
+// Shown in the site footer; shop bills use Settings > Shop details (supabase/06_fssai.sql).
+export const FSSAI_NUMBER = '21526084013509';
 
 // Delivery charge. Keep in step with place_order() in supabase/schema.sql,
 // which calculates the real total.

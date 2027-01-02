@@ -1,5 +1,5 @@
 import React from 'react';
-import { WHATSAPP_NUMBER, DISPLAY_PHONE } from '../constants';
+import { WHATSAPP_NUMBER, DISPLAY_PHONE, FSSAI_NUMBER } from '../constants';
 
 export const Footer: React.FC = () => {
   const waOrderMessage = encodeURIComponent(
@@ -100,7 +100,10 @@ export const Footer: React.FC = () => {
         </div>
 
         <div className="pt-6 border-t border-neutral-800 flex flex-col sm:flex-row items-center justify-between text-[11px] text-neutral-500 gap-2">
-          <p>© {new Date().getFullYear()} Prakriti Greens & Naturals. All rights reserved.</p>
+          <div className="text-center sm:text-left">
+            <p>© {new Date().getFullYear()} Prakriti Greens & Naturals. All rights reserved.</p>
+            <p className="mt-1">FSSAI Reg. No. {FSSAI_NUMBER}</p>
+          </div>
           <div className="flex gap-4">
             <span>Harvested in Maharashtra</span>
             <span>•</span>
