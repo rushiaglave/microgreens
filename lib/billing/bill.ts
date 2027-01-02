@@ -81,9 +81,10 @@ export function parseDiscount(input: DiscountInput): Discount | string {
   return paise === null ? 'Discount must be an amount like 10 or 12.50.' : paise === 0 ? { type: 'none' } : { type: 'amount', paise };
 }
 
-export function draftTotals(draft: DraftBill): BillTotals {
+/** roundOff must match the shop setting, which the database uses for the real total. */
+export function draftTotals(draft: DraftBill, roundOff = false): BillTotals {
   const discount = parseDiscount(draft.discount);
-  return billTotals(draft.lines.map(lineAmount), typeof discount === 'string' ? { type: 'none' } : discount);
+  return billTotals(draft.lines.map(lineAmount), typeof discount === 'string' ? { type: 'none' } : discount, roundOff);
 }
 
 export interface PaymentPlan {

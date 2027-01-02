@@ -8,14 +8,17 @@ import AdminRates from './AdminRates';
 import AdminSettings from './AdminSettings';
 import BillingPage from './billing/BillingPage';
 import ScalePage from './ScalePage';
+import FinancePage from './finance/FinancePage';
 
 // Each section has its own address, e.g. /admin/rates, so it can be bookmarked.
-const SECTIONS: { path: string; label: string }[] = [
+// ownerOnly sections are hidden from staff; the database refuses them their data anyway.
+const SECTIONS: { path: string; label: string; ownerOnly?: boolean }[] = [
   { path: 'billing', label: 'Billing' },
   { path: 'rates', label: "Today's rates" },
   { path: 'orders', label: 'Online orders' },
   { path: 'products', label: 'Online sizes' },
   { path: 'scale', label: 'Scale' },
+  { path: 'finance', label: 'Finance', ownerOnly: true },
   { path: 'settings', label: 'Settings' },
 ];
 
@@ -23,10 +26,14 @@ const AdminPage: React.FC = () => {
   const [session, setSession] = useState<Session | null>(null);
   const [checking, setChecking] = useState(true);
   const [adminName, setAdminName] = useState<string | null>(null);
+  // 'owner' or 'staff'. Missing until 05_finance.sql is run: then every admin is treated as an owner.
+  const [adminRole, setAdminRole] = useState<string | null>(null);
   const userId = session && !session.user.is_anonymous ? session.user.id : null;
   // The billing counter uses the whole screen width.
   const wide = useLocation().pathname.startsWith('/admin/billing');
-  const width = wide ? 'max-w-none' : 'max-w-6xl';
+  const finance = useLocation().pathname.startsWith('/admin/finance');
+  const width = wide ? 'max-w-none' : finance ? 'max-w-7xl' : 'max-w-6xl';
+  const isOwner = adminRole !== 'staff';
 
   useEffect(() => {
     document.title = 'Admin | Prakriti Greens';
@@ -50,11 +57,12 @@ const AdminPage: React.FC = () => {
     setChecking(true);
     supabase
       .from('admins')
-      .select('name')
+      .select('*')
       .eq('user_id', userId)
       .maybeSingle()
       .then(({ data }) => {
         setAdminName(data?.name ?? null);
+        setAdminRole(data?.role ?? null);
         setChecking(false);
       });
   }, [userId]);
@@ -111,7 +119,7 @@ const AdminPage: React.FC = () => {
           </div>
         </div>
         <nav className={`${width} mx-auto px-4 flex gap-1 overflow-x-auto`} aria-label="Admin sections">
-          {SECTIONS.map((section) => (
+          {SECTIONS.filter((section) => isOwner || !section.ownerOnly).map((section) => (
             <NavLink
               key={section.path}
               to={`/admin/${section.path}`}
@@ -134,6 +142,7 @@ const AdminPage: React.FC = () => {
           <Route path="orders" element={<AdminOrders />} />
           <Route path="products" element={<AdminProducts />} />
           <Route path="scale" element={<ScalePage />} />
+          <Route path="finance" element={isOwner ? <FinancePage /> : <Navigate to="/admin/billing" replace />} />
           <Route path="settings" element={<AdminSettings />} />
           <Route path="*" element={<Navigate to="/admin/billing" replace />} />
         </Routes>

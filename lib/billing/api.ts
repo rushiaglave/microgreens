@@ -2,6 +2,7 @@
 import { supabase } from '../supabase';
 import type { DraftBill, SavedBill, ShopProduct } from './bill';
 import type { Unit } from './money';
+import { FSSAI_NUMBER } from '../../constants';
 
 export interface ShopSettings {
   shop_name: string;
@@ -11,6 +12,8 @@ export interface ShopSettings {
   receipt_footer: string;
   review_url: string | null; // QR codes at the bottom of the bill (04_receipt_links.sql)
   instagram_url: string | null;
+  fssai_no: string | null; // 06_fssai.sql
+  round_off: boolean; // 07_exact_totals.sql: false = exact totals
 }
 
 export const DEFAULT_SETTINGS: ShopSettings = {
@@ -18,9 +21,11 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   address: 'Shop No. A2-8, Nancy Hill View Phase 1, Pan Card Road, Baner, Pune',
   phone: '+91 9518554338',
   gstin: null,
+  fssai_no: FSSAI_NUMBER,
   receipt_footer: 'Thank you! Visit again.',
   review_url: 'https://g.page/r/CeZtH1-u4SjUEBM/review',
   instagram_url: 'https://www.instagram.com/prakriti__greens/',
+  round_off: false,
 };
 
 export async function fetchShopProducts(): Promise<ShopProduct[]> {
@@ -43,8 +48,16 @@ export async function fetchShopSettings(): Promise<ShopSettings> {
     .single();
   if (error) throw new Error(error.message);
   // Before 04_receipt_links.sql is run the link columns are missing: use the defaults for them.
-  return { ...DEFAULT_SETTINGS, ...(data as Partial<ShopSettings>) };
+  const row = data as Partial<ShopSettings>;
+  // Before 07_exact_totals.sql is run the database still rounds every bill, so the page must too,
+  // or the totals won't match and bills can't be saved.
+  const roundOff = row.round_off ?? true;
+  write(KEYS.roundOff, roundOff);
+  return { ...DEFAULT_SETTINGS, ...row, round_off: roundOff };
 }
+
+/** The round off setting last read from the database, for when it can't be reached. */
+export const getRememberedRoundOff = () => read<boolean>(KEYS.roundOff, false);
 
 const BILL_ERRORS: Record<string, string> = {
   NOT_ADMIN: 'Only admins can save bills. Please sign in again.',
@@ -98,6 +111,7 @@ const KEYS = {
   autoPrint: 'pg.billing.autoPrint',
   held: 'pg.billing.heldBills',
   current: 'pg.billing.currentBill',
+  roundOff: 'pg.billing.roundOff',
 };
 
 const read = <T>(key: string, fallback: T): T => {

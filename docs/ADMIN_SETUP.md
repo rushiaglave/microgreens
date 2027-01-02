@@ -13,7 +13,8 @@ Do this once. It takes about 20 minutes. You need a Supabase account (free).
 | `/admin/orders` | You and your family | Online orders: mark them packed, delivered or paid. |
 | `/admin/products` | You and your family | Online sizes (500 g, 1 kg, 1 dozen...). Their prices are worked out from the rate. |
 | `/admin/scale` | Shop counter | Connect the weighing scale, see exactly what it sends, adjust settings, and try the scale simulator. |
-| `/admin/settings` | You and your family | Shop name, address, phone and GSTIN printed on shop bills. |
+| `/admin/finance` | Owners only | **Finance**: sales, stock bought, expenses, profit, unit economics, break-even and ROI by day, week, month or year. Add other sales, expenses, investments and rent here. |
+| `/admin/settings` | You and your family | Shop name, address, phone, FSSAI number and GSTIN printed on shop bills. |
 
 While the coming soon redirect in `vercel.json` is on, customers see the coming soon page, but `/admin` still works, so you can set prices before launch.
 
@@ -33,6 +34,9 @@ While the coming soon redirect in `vercel.json` is on, customers see the coming 
 4. Make a third new query with [supabase/02_customer_accounts.sql](../supabase/02_customer_accounts.sql) and **Run** it. This saves customers' details and order history.
 5. Make a fourth new query with [supabase/03_shop_billing.sql](../supabase/03_shop_billing.sql) and **Run** it. This adds shop billing and changes prices to one rate per product.
 6. Make a fifth new query with [supabase/04_receipt_links.sql](../supabase/04_receipt_links.sql) and **Run** it. This adds the Google review and Instagram QR codes printed on shop bills.
+7. Make a sixth new query with [supabase/05_finance.sql](../supabase/05_finance.sql) and **Run** it. This adds the **Finance** page (sales, costs, profit and unit economics) and makes every admin who exists at that moment an **owner**.
+8. Make a seventh new query with [supabase/06_fssai.sql](../supabase/06_fssai.sql) and **Run** it. This lets you change the FSSAI number (21526084013509) in **Settings**. Bills print the number even before you run it.
+9. Make an eighth new query with [supabase/07_exact_totals.sql](../supabase/07_exact_totals.sql) and **Run** it. Shop bills then show the exact total instead of rounding to whole rupees. Put the new website live first, then run this: until you run it, bills keep rounding, so bills can always be saved.
 
 Run them in this order, each once. If you already ran some, run only the ones after them.
 
@@ -91,6 +95,15 @@ insert into public.admins (user_id, name)
 select id, 'Rushikesh' from auth.users where email = 'their-email@example.com';
 ```
 
+**Owner or staff.** After `05_finance.sql` is run, new admins are **staff**: they can use billing, rates, orders and the scale, but not **Finance** (profits, expenses, investments). To add someone as an owner instead:
+
+```sql
+insert into public.admins (user_id, name, role)
+select id, 'Partner name', 'owner' from auth.users where email = 'their-email@example.com';
+```
+
+To change an existing admin: `update public.admins set role = 'staff' where user_id = (select id from auth.users where email = 'their-email@example.com');` (use `'owner'` to give access back). Admins who existed before you ran `05_finance.sql` all became owners, so if a counter person was already an admin, change them to staff.
+
 To remove someone's access later:
 
 ```sql
@@ -140,6 +153,7 @@ Open `/admin/billing` on the shop computer (Chrome or Edge) and log in.
 | type the weight, **Enter** | Adds the item with the typed weight, in **g** or **kg** (click g/kg to switch). A typed weight always wins over the scale. |
 | **F4** | Jump to the weight (or quantity) box |
 | **Esc** | Cancel the item being added |
+| **F6** | Discount on the whole bill: type `50` for ₹50 off, or `10%` |
 | **F8** | Hold this bill (serve the next customer); **Held** brings it back |
 | **F9** or **Ctrl+Enter** | Save (and print) |
 | **Enter** / **P** after saving | Next bill / print again |
@@ -147,7 +161,8 @@ Open `/admin/billing` on the shop computer (Chrome or Edge) and log in.
 - **By amount ₹:** the customer asks for ₹20 of something: type 20 there. With a scale it shows "Weigh about 571 g"; without one it fills the weight.
 - **Pieces, bunches, dozens:** the box asks *How many* instead of a weight.
 - **Change a line:** click it, fix the weight, press **Enter**. **×** removes it.
-- **Discount:** ₹ or %, before rounding. The total is rounded to the nearest rupee and the round off is shown separately.
+- **Discount on the whole bill:** press **F6** (or click the Discount box) and type the amount, for example `50` for ₹50 off. Type `10%` for 10 % off. **Enter** moves on to Cash received.
+- **Exact totals:** the total is items total − discount, to the paisa (₹219.80 stays ₹219.80). To round to whole rupees instead, tick **Round bill totals to whole rupees** in **Settings**; the bill then shows a "Round off" line.
 - **Payment:** Cash (type what you received to see the change), UPI, or Split (type the cash part; the rest is UPI).
 - **Customer:** optional. Type a mobile number and a returning customer's name fills in.
 - The bill on screen and held bills are kept on this computer, so a page refresh loses nothing.
@@ -186,13 +201,47 @@ Open **Online orders**. "To deliver" shows orders that are not yet delivered or 
 - Click **Not paid** to mark an order paid.
 - Tap the phone number to call, or **WhatsApp** to message the customer.
 - Click **Refresh** to see new orders. The page doesn't update by itself yet.
+- Mark orders **Delivered** on the day you deliver them: Finance counts an online order as a sale on the day it was marked delivered.
 
-## 9. Weekly backup
+## 9. Finance (owners only)
+
+Open **Finance**. Pick **Day**, **Week** (Monday to Sunday), **Month**, **Year** (financial year, April to March) or **Dates**, and use ‹ › to move back and forward. A period that isn't over yet is compared with the same number of days of the period before (for example 1–30 December with 1–30 November).
+
+**Counted by themselves:** shop bills (cancelled bills are left out) and delivered online orders, with delivery charges shown apart.
+
+**Add by hand** with **+ Add entry** (or the quick buttons):
+
+| Type | Use it for | Counts as |
+|---|---|---|
+| Other sale | Phone or WhatsApp orders, restaurants, bulk, events | Sales. Choose **Not paid yet** if the customer will pay later, then click **Received** when they pay. |
+| Stock bought | Each purchase trip (for example "Mandi, ₹4,500"), microgreens seeds, soil and trays | Cost of stock |
+| Expense | Electricity, packaging, fuel, salaries, repairs, ads | Running costs |
+| Wastage | Value of stock thrown away | Shown as a figure only, because it was already paid for under Stock bought |
+| Investment | Scale, fridge, printer, shop setup, deposit, racks and lights | Not a cost: used for ROI and "earned back" |
+| Money put in | Your money, a partner's money, a loan | Not income: shown in cash flow |
+
+Tick **For the microgreens business** on entries that belong to microgreens, so the **Microgreens** box shows what microgreens really earn. Microgreens sales from bills and online orders are found by themselves from the product category.
+
+**Monthly fixed costs:** add rent (and anything else that is exactly the same every month) once under **Monthly fixed costs**. It is added as an expense on its day each month, when an owner opens Finance. If you change the amount, only months not yet added use the new amount. **Stop** ends it; months already added stay. Costs that change every month (electricity, fuel) are added by hand.
+
+**Mistakes:** click **Edit** to fix an entry; the old values are kept and shown under **History**. **Cancel** an entry with a reason instead of deleting it. Cancelled entries stay in the list (tick **Show cancelled**) and no longer count.
+
+**What the figures mean**
+
+- **Gross profit** = product sales − stock bought. **Net profit** = all sales − stock bought − expenses.
+- **Earned per shop bill / online order:** what one sale leaves after its stock (at the period's average margin), packaging and delivery, before rent and salaries.
+- **Break-even:** sales needed to pay the fixed costs (rent, salaries, phone & internet) at the current margin. Mark your own categories as fixed under **Categories**.
+- **ROI:** profit of the last 12 months ÷ everything invested. **Earned back** compares all profit since the first entry with all investments; **time to earn it all back** uses the last 90 days' profit.
+- Stock is counted on the day you buy it, so one day can look like a loss after a big purchase. Weeks and months give a truer picture.
+
+**Download summary** and **Download entries** save CSV files that open in Excel or Google Sheets, for you or your accountant.
+
+## 10. Weekly backup
 
 The free plan has no automatic backups. Once a week:
 
 1. Open **Table Editor** → `orders` → **Export** → **CSV**.
-2. Do the same for `order_items`, `products`, `product_variants`, `bills`, `bill_items` and `payments`.
+2. Do the same for `order_items`, `products`, `product_variants`, `bills`, `bill_items`, `payments`, `finance_entries`, `finance_recurring` and `finance_categories`.
 3. Save the files in Google Drive.
 
 ## Good to know

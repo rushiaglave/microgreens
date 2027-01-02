@@ -79,11 +79,12 @@ export interface BillTotals {
   totalPaise: number;
 }
 
-export function billTotals(lineAmounts: number[], discount: Discount): BillTotals {
+/** Total = items total − discount, exact to the paisa. With roundOff, rounded to the nearest rupee. */
+export function billTotals(lineAmounts: number[], discount: Discount, roundOff = false): BillTotals {
   const subtotal = lineAmounts.reduce((sum, a) => sum + a, 0);
   const off = discountPaise(subtotal, discount);
   const beforeRound = subtotal - off;
-  const total = roundToRupee(beforeRound);
+  const total = roundOff ? roundToRupee(beforeRound) : beforeRound;
   return { subtotalPaise: subtotal, discountPaise: off, roundOffPaise: total - beforeRound, totalPaise: total };
 }
 

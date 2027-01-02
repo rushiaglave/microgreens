@@ -6,7 +6,8 @@ import {
 } from '../../../lib/billing/bill';
 import {
   BillSaveError, DEFAULT_SETTINGS, fetchShopProducts, fetchShopSettings, findCustomerName, getAutoPrint,
-  getCounterCode, getCurrentDraft, getHeldBills, HeldBill, saveBill, setAutoPrint, setCurrentDraft, setHeldBills, ShopSettings,
+  getCounterCode, getCurrentDraft, getHeldBills, getRememberedRoundOff, HeldBill, saveBill, setAutoPrint, setCurrentDraft, setHeldBills,
+  ShopSettings,
 } from '../../../lib/billing/api';
 import {
   formatGrams, formatRupees, formatRupeesShort, isWeighed, lineAmountPaise, parseRupees, parseWeightToGrams,
@@ -53,7 +54,7 @@ const emptyPayment = (): PaymentInput => ({ mode: 'cash', cashReceived: '', spli
 
 const BillingPage: React.FC = () => {
   const [products, setProducts] = useState<ShopProduct[]>([]);
-  const [settings, setSettings] = useState<ShopSettings>(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState<ShopSettings>(() => ({ ...DEFAULT_SETTINGS, round_off: getRememberedRoundOff() }));
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -96,6 +97,7 @@ const BillingPage: React.FC = () => {
   const searchRef = useRef<HTMLInputElement>(null);
   const weightRef = useRef<HTMLInputElement>(null);
   const qtyRef = useRef<HTMLInputElement>(null);
+  const discountRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -125,7 +127,7 @@ const BillingPage: React.FC = () => {
     return () => clearTimeout(t);
   }, [printRequest]);
 
-  const totals = useMemo(() => draftTotals(draft), [draft]);
+  const totals = useMemo(() => draftTotals(draft, settings.round_off), [draft, settings.round_off]);
   const discountProblem = typeof parseDiscount(draft.discount) === 'string' ? (parseDiscount(draft.discount) as string) : null;
   const plan = planPayment(totals.totalPaise, payment);
 
@@ -378,6 +380,10 @@ const BillingPage: React.FC = () => {
     } else if (e.key === 'F4') {
       e.preventDefault();
       (entryProduct && !isWeighed(entryProduct.unit) ? qtyRef.current : weightRef.current)?.focus();
+    } else if (e.key === 'F6') {
+      e.preventDefault();
+      discountRef.current?.focus();
+      discountRef.current?.select();
     } else if (e.key === 'F8') {
       e.preventDefault();
       holdBill();
@@ -638,7 +644,7 @@ const BillingPage: React.FC = () => {
                 Held ({held.length})
               </button>
               {showHeld && held.length > 0 && (
-                <HeldList held={held} onResume={resumeBill} onDiscard={discardHeld} onClose={() => setShowHeld(false)} />
+                <HeldList held={held} roundOff={settings.round_off} onResume={resumeBill} onDiscard={discardHeld} onClose={() => setShowHeld(false)} />
               )}
             </div>
             <button type="button" onClick={holdBill} disabled={draft.lines.length === 0}
@@ -670,25 +676,46 @@ const BillingPage: React.FC = () => {
           <div className="border-t border-slate-200 px-3 py-2 space-y-1.5 text-sm">
             <div className="flex justify-between"><span>Items total</span><span className="tabular-nums">{formatRupees(totals.subtotalPaise)}</span></div>
             <div className="flex items-center justify-between gap-2">
-              <label htmlFor="bill-discount">Discount</label>
-              <div className="flex items-center gap-1">
-                <div className="flex rounded-md border border-slate-300 overflow-hidden text-xs" role="group" aria-label="Discount type">
+              <label htmlFor="bill-discount" className="font-semibold">Discount <span className="text-xs font-normal text-slate-500">(F6)</span></label>
+              <div className="flex items-center gap-1.5">
+                <div className="flex items-center rounded-lg border-2 border-slate-300 focus-within:border-[#15803d] bg-white">
+                  {draft.discount.mode === 'amount' && <span className="pl-2 text-lg font-bold text-slate-500">₹</span>}
+                  {/* Type an amount (50) or a percent (10%): typing % switches to percent. */}
+                  <input id="bill-discount" ref={discountRef} inputMode="decimal" autoComplete="off" value={draft.discount.text}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      const mode = raw.includes('%') ? 'percent' : draft.discount.mode;
+                      updateDraft({ discount: { mode, text: raw.replace(/[^\d.]/g, '') } });
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.ctrlKey) {
+                        e.preventDefault();
+                        document.getElementById(payment.mode === 'split' ? 'bill-split-cash' : 'bill-cash')?.focus();
+                      }
+                    }}
+                    placeholder="0" aria-describedby="bill-discount-help"
+                    className="w-24 px-2 py-1.5 rounded-lg text-xl font-bold text-right tabular-nums focus:outline-none" />
+                  {draft.discount.mode === 'percent' && <span className="pr-2 text-lg font-bold text-slate-500">%</span>}
+                </div>
+                <div className="flex rounded-md border border-slate-300 overflow-hidden text-xs" role="group" aria-label="Discount in rupees or percent">
                   {(['amount', 'percent'] as const).map((m) => (
                     <button key={m} type="button" aria-pressed={draft.discount.mode === m}
                       onClick={() => updateDraft({ discount: { ...draft.discount, mode: m } })}
-                      className={`px-2 py-1 font-bold ${draft.discount.mode === m ? 'bg-slate-900 text-white' : 'bg-white text-slate-600'}`}>
+                      className={`px-2 py-1.5 font-bold ${draft.discount.mode === m ? 'bg-slate-900 text-white' : 'bg-white text-slate-600'}`}>
                       {m === 'amount' ? '₹' : '%'}
                     </button>
                   ))}
                 </div>
-                <input id="bill-discount" inputMode="decimal" autoComplete="off" value={draft.discount.text}
-                  onChange={(e) => updateDraft({ discount: { ...draft.discount, text: e.target.value.replace(/[^\d.]/g, '') } })}
-                  placeholder="0" className="w-20 px-2 py-1 rounded-md border border-slate-300 text-right tabular-nums" />
-                <span className="w-20 text-right tabular-nums">{totals.discountPaise ? `−${formatRupees(totals.discountPaise)}` : ''}</span>
               </div>
             </div>
+            <div className="flex justify-between text-xs text-slate-500" id="bill-discount-help">
+              <span>Type the discount in ₹, or add % for a percent (10%).</span>
+              {totals.discountPaise > 0 && <span className="text-sm font-semibold text-emerald-800 tabular-nums">−{formatRupees(totals.discountPaise)}</span>}
+            </div>
             {discountProblem && <p className="text-xs text-red-700">{discountProblem}</p>}
-            <div className="flex justify-between text-slate-600"><span>Round off</span><span className="tabular-nums">{formatRupees(totals.roundOffPaise)}</span></div>
+            {settings.round_off && (
+              <div className="flex justify-between text-slate-600"><span>Round off</span><span className="tabular-nums">{formatRupees(totals.roundOffPaise)}</span></div>
+            )}
             <div className="flex justify-between items-baseline pt-1 border-t border-slate-100">
               <span className="font-bold text-base">Total</span>
               <span className="font-bold text-3xl tabular-nums text-slate-900" data-testid="bill-total">{formatRupees(totals.totalPaise)}</span>
@@ -727,7 +754,7 @@ const BillingPage: React.FC = () => {
                 <label htmlFor="bill-cash">Cash received ₹</label>
                 <input id="bill-cash" inputMode="decimal" autoComplete="off" value={payment.cashReceived}
                   onChange={(e) => { setPayment({ ...payment, cashReceived: e.target.value.replace(/[^\d.]/g, '') }); setSaveError(null); }}
-                  placeholder={String(totals.totalPaise / 100)} className="w-24 px-2 py-1 rounded-md border border-slate-300 text-right tabular-nums" />
+                  placeholder={(totals.totalPaise / 100).toFixed(2)} className="w-24 px-2 py-1 rounded-md border border-slate-300 text-right tabular-nums" />
                 {quickCash.map((n) => (
                   <button key={n} type="button" onClick={() => setPayment({ ...payment, cashReceived: String(n / 100) })}
                     className="px-2 py-1 rounded-md border border-slate-300 text-xs font-semibold">₹{n / 100}</button>
@@ -772,10 +799,11 @@ const BillingPage: React.FC = () => {
 
 const HeldList: React.FC<{
   held: HeldBill[];
+  roundOff: boolean;
   onResume: (i: number) => void;
   onDiscard: (i: number) => void;
   onClose: () => void;
-}> = ({ held, onResume, onDiscard, onClose }) => (
+}> = ({ held, roundOff, onResume, onDiscard, onClose }) => (
   <div className="absolute right-0 top-full mt-1 z-30 w-72 bg-white rounded-lg border border-slate-200 shadow-lg p-2">
     <div className="flex justify-between items-center mb-1 px-1">
       <p className="text-xs font-bold text-slate-500">Held bills</p>
@@ -786,7 +814,7 @@ const HeldList: React.FC<{
         <li key={h.draft.clientId} className="flex items-center gap-2 p-1.5 rounded-md hover:bg-slate-50">
           <button type="button" onClick={() => onResume(i)} className="flex-1 text-left">
             <p className="text-sm font-semibold">
-              {formatRupees(draftTotals(h.draft).totalPaise)} · {h.draft.lines.length} items
+              {formatRupees(draftTotals(h.draft, roundOff).totalPaise)} · {h.draft.lines.length} items
             </p>
             <p className="text-xs text-slate-500">
               {new Date(h.heldAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}

@@ -34,9 +34,20 @@ describe('bill lines', () => {
 });
 
 describe('totals and discount', () => {
-  it('rounds the total and shows the round off', () => {
+  it('shows the exact total', () => {
     const d = draftWith([makeLine(tomato, { grams: 320 }), makeLine({ ...tomato, ratePaise: 18000 }, { grams: 1150 })]);
-    expect(draftTotals(d)).toEqual({ subtotalPaise: 21980, discountPaise: 0, roundOffPaise: 20, totalPaise: 22000 });
+    expect(draftTotals(d)).toEqual({ subtotalPaise: 21980, discountPaise: 0, roundOffPaise: 0, totalPaise: 21980 });
+  });
+
+  it('rounds the total only when round off is switched on', () => {
+    const d = draftWith([makeLine(tomato, { grams: 320 }), makeLine({ ...tomato, ratePaise: 18000 }, { grams: 1150 })]);
+    expect(draftTotals(d, true)).toEqual({ subtotalPaise: 21980, discountPaise: 0, roundOffPaise: 20, totalPaise: 22000 });
+  });
+
+  it('takes a typed ₹ discount off the exact total', () => {
+    const d = draftWith([makeLine(tomato, { grams: 320 }), makeLine({ ...tomato, ratePaise: 18000 }, { grams: 1150 })],
+      { discount: { mode: 'amount', text: '9.80' } });
+    expect(draftTotals(d)).toEqual({ subtotalPaise: 21980, discountPaise: 980, roundOffPaise: 0, totalPaise: 21000 });
   });
 
   it('parses ₹ and % discounts', () => {
