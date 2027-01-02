@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 const ADMIN = '11111111-1111-1111-1111-111111111111';
 const CUSTOMER = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-const MIGRATIONS = ['schema.sql', 'seed.sql', '02_customer_accounts.sql', '03_shop_billing.sql', '04_receipt_links.sql', '05_finance.sql', '06_fssai.sql', '07_exact_totals.sql'];
+const MIGRATIONS = ['schema.sql', 'seed.sql', '02_customer_accounts.sql', '03_shop_billing.sql', '04_receipt_links.sql', '05_finance.sql', '06_fssai.sql', '07_exact_totals.sql', '08_rewards.sql'];
 
 let db: PGlite;
 let migrationReport: Record<string, unknown>[] = [];
@@ -316,5 +316,31 @@ describe('FSSAI number', () => {
     await db.query(`update public.shop_settings set fssai_no = '11111111111111'`);
     await as('authenticated', ADMIN);
     expect((await one<{ fssai_no: string }>('select fssai_no from public.shop_settings')).fssai_no).toBe('21526084013509');
+  });
+});
+
+describe('rewards list', () => {
+  it('lists bill discounts with the customer, value and who gave them', async () => {
+    await as('authenticated', ADMIN);
+    await createBill({
+      client_id: newClientId(), counter_code: 'K1', customer: { name: 'Meena Joshi', phone: '9822000001' },
+      items: [{ product_id: 'veg-tomato', rate_paise: 4000, weight_grams: 1000 }],
+      discount: { type: 'percent', value: 1000 },
+      payments: [{ mode: 'upi', amount_paise: 3600 }],
+    });
+    const today = (await one<{ d: string }>(`select (now() at time zone 'Asia/Kolkata')::date::text d`)).d;
+    const rows = (await one<{ r: { customer_name: string; customer_phone: string; value_type: string; discount_value: number; value_paise: number; given_by: string; ref: string }[] }>(
+      'select public.rewards_list($1::date, $1::date) as r', [today])).r;
+    const meena = rows.find((x) => x.customer_phone === '9822000001');
+    expect(meena).toMatchObject({ customer_name: 'Meena Joshi', value_type: 'percent', discount_value: 1000, value_paise: 400, given_by: 'Admin' });
+    expect(meena?.ref).toMatch(/^S-\d+$/);
+    expect(rows.every((x) => x.value_paise > 0)).toBe(true);
+  });
+
+  it('keeps the rewards list away from visitors and customers', async () => {
+    await as('anon');
+    expect(await failure(`select public.rewards_list(current_date, current_date)`)).not.toBeNull();
+    await as('authenticated', CUSTOMER);
+    expect(await failure(`select public.rewards_list(current_date, current_date)`)).toMatch(/NOT_ADMIN/);
   });
 });

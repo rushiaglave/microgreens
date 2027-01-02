@@ -14,6 +14,7 @@ Do this once. It takes about 20 minutes. You need a Supabase account (free).
 | `/admin/products` | You and your family | Online sizes (500 g, 1 kg, 1 dozen...). Their prices are worked out from the rate. |
 | `/admin/scale` | Shop counter | Connect the weighing scale, see exactly what it sends, adjust settings, and try the scale simulator. |
 | `/admin/finance` | Owners only | **Finance**: sales, stock bought, expenses, profit, unit economics, break-even and ROI by day, week, month or year. Add other sales, expenses, investments and rent here. |
+| `/admin/rewards` | All admins | **Rewards**: every discount given, with the customer's name and mobile, the value, the bill and who gave it. Other kinds of rewards will be listed here too. |
 | `/admin/settings` | You and your family | Shop name, address, phone, FSSAI number and GSTIN printed on shop bills. |
 
 While the coming soon redirect in `vercel.json` is on, customers see the coming soon page, but `/admin` still works, so you can set prices before launch.
@@ -37,6 +38,7 @@ While the coming soon redirect in `vercel.json` is on, customers see the coming 
 7. Make a sixth new query with [supabase/05_finance.sql](../supabase/05_finance.sql) and **Run** it. This adds the **Finance** page (sales, costs, profit and unit economics) and makes every admin who exists at that moment an **owner**.
 8. Make a seventh new query with [supabase/06_fssai.sql](../supabase/06_fssai.sql) and **Run** it. This lets you change the FSSAI number (21526084013509) in **Settings**. Bills print the number even before you run it.
 9. Make an eighth new query with [supabase/07_exact_totals.sql](../supabase/07_exact_totals.sql) and **Run** it. Shop bills then show the exact total instead of rounding to whole rupees. Put the new website live first, then run this: until you run it, bills keep rounding, so bills can always be saved.
+10. Make a ninth new query with [supabase/08_rewards.sql](../supabase/08_rewards.sql) and **Run** it. This adds the **Rewards** page.
 
 Run them in this order, each once. If you already ran some, run only the ones after them.
 
@@ -236,7 +238,18 @@ Tick **For the microgreens business** on entries that belong to microgreens, so 
 
 **Download summary** and **Download entries** save CSV files that open in Excel or Google Sheets, for you or your accountant.
 
-## 10. Weekly backup
+## 10. Rewards
+
+Open **Rewards** to see every discount given on shop bills: date, customer name, mobile, what they got (for example "10 % off" or "₹50.00 off"), what it was worth, the bill number with the total before and after, and who gave it.
+
+- Pick **Today**, **Last 7 days**, **This month**, **Last 12 months** or your own **Dates**.
+- Search by mobile, name or bill number. Click a mobile number to see only that customer.
+- **By customer** adds up each customer's rewards: how many, total value, and what share of their bills it was.
+- Discounts on bills without a mobile number are marked **Not given**. Type the customer's mobile on the bill to know who got it.
+- Bills that were later cancelled are hidden; tick **Show cancelled bills** to see them (crossed out, not counted).
+- **Download** saves the list as a CSV file for Excel or Google Sheets.
+
+## 11. Weekly backup
 
 The free plan has no automatic backups. Once a week:
 
